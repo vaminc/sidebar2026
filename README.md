@@ -102,6 +102,18 @@ Gera `dist\sidebar2026.exe` e copia as DLLs do WebView2, `ui/` e `gadgets/`.
 Para depurar com Chrome DevTools, defina `SIDEBAR2026_REMOTE_DEBUG=9222` antes de
 executar e abra `http://127.0.0.1:9222/json`.
 
+## Releases (downloads)
+
+Em https://github.com/vaminc/sidebar2026/releases :
+
+- **sidebar2026.exe** — executável principal (para rodar avulso precisa das DLLs do
+  WebView2, da pasta `ui/` e de `gadgets/` ao lado; veja `dist/`).
+- **sidebar2026-portable.zip** — pacote portátil completo (`dist/`: exe + DLLs do
+  WebView2 + `ui/` + `gadgets/`), pronto para extrair e executar.
+- **acumweather.zip**, **bigclock.zip**, **climatv.zip**, **relogio.zip** — cada gadget
+  separadamente (extraia e copie a pasta para `gadgets/` do Sidebar 2026; recarregue com
+  `↻` ou reinicie o app).
+
 ## Instalar / reinstalar
 
 ```powershell
