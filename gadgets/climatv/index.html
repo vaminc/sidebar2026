@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=300, initial-scale=1">
+  <title>Clima TV</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="card" class="card" data-live="0">
+    <div id="bgIcon" class="bg-icon" aria-hidden="true">🌤️</div>
+
+    <header class="head">
+      <span id="cityName" class="city">Clima TV</span>
+    </header>
+
+    <button id="temp" class="temp" type="button" title="Clique para alternar °C / °F">--°</button>
+    <div id="cond" class="cond">Carregando…</div>
+    <div id="range" class="range">&nbsp;</div>
+
+    <div id="days" class="days"></div>
+
+    <footer class="foot">
+      <span class="status"><span id="dot" class="dot demo"></span><span id="updated">carregando…</span></span>
+      <span class="brand">clima<b>tv</b></span>
+    </footer>
+  </div>
+
+  <script src="cities.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

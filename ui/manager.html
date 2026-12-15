@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sidebar 2026 — Gerenciador de gadgets</title>
+  <link rel="stylesheet" href="manager.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">◈</span>
+      <div>
+        <h1>Sidebar 2026</h1>
+        <p class="sub">Gerenciador de gadgets</p>
+      </div>
+    </div>
+    <button id="btnShow" class="btn primary" type="button">Mostrar Sidebar 2026</button>
+  </header>
+
+  <div class="summary">
+    <span id="count">Carregando…</span>
+    <span id="path" class="path"></span>
+  </div>
+
+  <main class="content">
+    <div id="list" class="list"></div>
+    <div id="pager" class="pager">
+      <button id="btnPrev" class="btn pager-btn" type="button" title="Página anterior">‹ Anterior</button>
+      <span id="pageInfo" class="page-info">Página 1 de 1</span>
+      <button id="btnNext" class="btn pager-btn" type="button" title="Próxima página">Próxima ›</button>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <label class="check"><input type="checkbox" id="chkTop"> Sempre no topo</label>
+    <div class="foot-actions">
+      <button id="btnFolder" class="btn" type="button">Abrir pasta de gadgets</button>
+      <button id="btnClose" class="btn" type="button">Fechar</button>
+    </div>
+  </footer>
+
+  <script src="manager.js"></script>
+</body>
+</html>

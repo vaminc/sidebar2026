@@ -1,0 +1,129 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #0d1422;
+  color: #e8eefc;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+body { padding: 18px 20px 16px; }
+
+h1 {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 0 0 4px;
+  color: #e8eefc;
+}
+
+.sub {
+  color: #7f93b5;
+  font-size: 11.5px;
+  margin-bottom: 18px;
+  line-height: 1.45;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 15px;
+}
+
+.lbl {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  color: #8ea3c0;
+  font-weight: 600;
+}
+
+select {
+  width: 100%;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(120, 160, 255, .28);
+  background: #111d33;
+  color: #e8eefc;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+select:focus {
+  border-color: #6ea8ff;
+  box-shadow: 0 0 0 3px rgba(110, 168, 255, .18);
+}
+
+.seg {
+  display: flex;
+  gap: 8px;
+}
+.seg label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(120, 160, 255, .22);
+  background: #111d33;
+  cursor: pointer;
+  color: #cfe0ff;
+  font-weight: 600;
+  transition: border-color .15s ease, background .15s ease;
+}
+.seg label:hover { background: #15233d; }
+.seg label:has(input:checked) {
+  border-color: #6ea8ff;
+  background: rgba(59, 130, 246, .22);
+}
+.seg input { accent-color: #3b82f6; margin: 0; }
+
+.transp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.transp-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: #9fb3d4;
+  min-width: 0;
+}
+.transp-item b { color: #cfe0ff; font-weight: 600; }
+.transp-item input[type="range"] {
+  width: 100%;
+  margin: 0;
+  height: 20px;
+  accent-color: #3b82f6;
+  cursor: pointer;
+}
+
+.hint {
+  font-size: 11px;
+  color: #6d819f;
+  margin-top: 6px;
+  line-height: 1.5;
+}
+.hint b { color: #9fc0ff; }
+
+#btnSave {
+  display: none;
+  margin-top: 12px;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 0;
+  background: #3b82f6;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}

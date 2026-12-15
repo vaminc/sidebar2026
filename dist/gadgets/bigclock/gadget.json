@@ -1,0 +1,12 @@
+{
+  "id": "bigclock",
+  "name": "BigClock",
+  "version": "1.0.0",
+  "author": "Sidebar 2026",
+  "description": "Relógio grande somente com textos/números — fonte (20 fontes padrão do Windows), cores de hora/minutos/segundos e opção de mostrar/ocultar segundos, data e ano.",
+  "entry": "index.html",
+  "native": "clock",
+  "settings": "settings.html",
+  "width": 300,
+  "height": 104
+}

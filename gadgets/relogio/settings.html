@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relógio &amp; Data — Opções</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <h1>Relógio &amp; Data</h1>
+  <div class="sub">Ajuste a transparência do fundo e da borda do cartão.</div>
+
+  <div class="row">
+    <span class="lbl">Transparência (0% opaco — 100% transparente)</span>
+    <div class="transp-grid">
+      <label class="transp-item" for="transpFundo">
+        <span>Fundo <b id="transpFundoVal">0%</b></span>
+        <input type="range" id="transpFundo" min="0" max="100" step="5" value="0">
+      </label>
+      <label class="transp-item" for="transpBorda">
+        <span>Borda <b id="transpBordaVal">0%</b></span>
+        <input type="range" id="transpBorda" min="0" max="100" step="5" value="0">
+      </label>
+    </div>
+  </div>
+
+  <div class="hint">0% = opaco (padrão) — 100% = invisível (o desktop aparece atrás do cartão).<br>As alterações são aplicadas ao clicar em <b>OK</b>.</div>
+  <button id="btnSave" type="button">Salvar</button>
+
+  <script src="settings.js"></script>
+</body>
+</html>

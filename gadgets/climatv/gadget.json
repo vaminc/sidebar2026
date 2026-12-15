@@ -1,0 +1,11 @@
+{
+  "id": "climatv",
+  "name": "Clima TV",
+  "version": "2.0.0",
+  "author": "Clima TV",
+  "description": "Clima atual e previsão de 4 dias com dados ao vivo da Open-Meteo.",
+  "entry": "index.html",
+  "settings": "settings.html",
+  "width": 300,
+  "height": 232
+}

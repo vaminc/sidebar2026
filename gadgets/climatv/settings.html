@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clima TV — Opções</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <h1>Clima TV</h1>
+  <div class="sub">Escolha a cidade, a unidade e o intervalo de atualização.</div>
+
+  <div class="row">
+    <label class="lbl" for="city">Cidade</label>
+    <select id="city"></select>
+  </div>
+
+  <div class="row">
+    <span class="lbl">Unidade</span>
+    <div class="seg">
+      <label><input type="radio" name="unit" value="C" checked> °C</label>
+      <label><input type="radio" name="unit" value="F"> °F</label>
+    </div>
+  </div>
+
+  <div class="row">
+    <label class="lbl" for="refresh">Atualizar</label>
+    <select id="refresh">
+      <option value="5">a cada 5 min</option>
+      <option value="10">a cada 10 min</option>
+      <option value="15">a cada 15 min</option>
+      <option value="30">a cada 30 min</option>
+    </select>
+  </div>
+
+  <div class="row">
+    <span class="lbl">Transparência (0% opaco — 100% transparente)</span>
+    <div class="transp-grid">
+      <label class="transp-item" for="transpFundo">
+        <span>Fundo <b id="transpFundoVal">0%</b></span>
+        <input type="range" id="transpFundo" min="0" max="100" step="5" value="0">
+      </label>
+      <label class="transp-item" for="transpBorda">
+        <span>Borda <b id="transpBordaVal">0%</b></span>
+        <input type="range" id="transpBorda" min="0" max="100" step="5" value="0">
+      </label>
+    </div>
+  </div>
+
+  <div class="hint">As alterações são aplicadas ao clicar em <b>OK</b>.</div>
+  <button id="btnSave" type="button">Salvar</button>
+
+  <script src="cities.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>

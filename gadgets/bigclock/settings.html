@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BigClock — Opções</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <h1>BigClock</h1>
+  <div class="sub">Relógio somente com textos: fonte, cores e o que exibir.</div>
+
+  <div class="row">
+    <label class="lbl" for="font">Fonte</label>
+    <select id="font"></select>
+  </div>
+
+  <div class="row">
+    <span class="lbl">Cores</span>
+    <div class="colors">
+      <label class="color-item"><input type="color" id="colorHour" value="#f4f8ff"> Hora</label>
+      <label class="color-item"><input type="color" id="colorMin" value="#f4f8ff"> Minutos</label>
+      <label class="color-item"><input type="color" id="colorSec" value="#9fc0ff"> Segundos</label>
+    </div>
+  </div>
+
+  <div class="row">
+    <span class="lbl">Mostrar</span>
+    <div class="checks">
+      <label class="chk"><input type="checkbox" id="showSeconds" checked> Segundos</label>
+      <label class="chk"><input type="checkbox" id="showDate" checked> Data</label>
+      <label class="chk"><input type="checkbox" id="showYear" checked> Ano</label>
+    </div>
+  </div>
+
+  <div class="hint">Sem borda, fundo ou ícones — apenas os textos/números. Aplicado ao clicar em <b>OK</b>.</div>
+  <button id="btnSave" type="button">Salvar</button>
+  <script src="settings.js"></script>
+</body>
+</html>

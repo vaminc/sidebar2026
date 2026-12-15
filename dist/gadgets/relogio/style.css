@@ -1,0 +1,95 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 300px;
+  height: 112px;
+  /* base escura sob o cartão: a transparência do fundo revela este tom (não o branco do WebView2) */
+  background: #070d18;
+  overflow: hidden;
+}
+
+body {
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: #eaf2ff;
+  -webkit-font-smoothing: antialiased;
+}
+
+.card {
+  position: relative;
+  width: 300px;
+  height: 112px;
+  padding: 10px 14px 8px;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(96, 165, 250, var(--sb-border-alpha, .55));
+  background: linear-gradient(160deg, rgba(15, 30, 54, var(--sb-bg-alpha, 1)) 0%, rgba(10, 20, 37, var(--sb-bg-alpha, 1)) 55%, rgba(7, 13, 24, var(--sb-bg-alpha, 1)) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 26px rgba(0, 0, 0, .35);
+  display: flex;
+  flex-direction: column;
+}
+
+.glow {
+  position: absolute;
+  right: -40px;
+  top: -50px;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(59, 130, 246, .35), transparent 65%);
+  pointer-events: none;
+}
+
+.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  position: relative;
+  z-index: 1;
+}
+
+.time {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-size: 46px;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -1.5px;
+  color: #f4f8ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-ico {
+  font-size: 30px;
+  line-height: 1;
+  opacity: .9;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .4));
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+}
+
+.date {
+  position: relative;
+  z-index: 1;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #c7dcf7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.foot {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: #6d819f;
+  letter-spacing: .02em;
+}
+
+.zone { color: #8fb6e8; }
+.week { color: #8fa6c6; }

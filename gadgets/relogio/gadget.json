@@ -1,0 +1,11 @@
+{
+  "id": "relogio",
+  "name": "Relógio & Data",
+  "version": "1.0.0",
+  "author": "Sidebar 2026",
+  "description": "Relógio digital com data completa, fuso e semana do ano.",
+  "entry": "index.html",
+  "settings": "settings.html",
+  "width": 300,
+  "height": 112
+}

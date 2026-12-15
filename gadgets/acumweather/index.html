@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>AcumWeather</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="expanded">
+  <div id="card" class="card">
+    <div id="bgIcon" class="bg-icon" aria-hidden="true">🌤️</div>
+
+    <header class="head">
+      <span id="cityName" class="city">AcumWeather</span>
+      <span class="head-actions">
+        <button id="btnToggle" class="ghost-btn" type="button" title="Minimizar" aria-label="Alternar tamanho">▴</button>
+      </span>
+    </header>
+
+    <button id="temp" class="temp" type="button" title="Clique para alternar °C / °F">--°</button>
+    <div id="cond" class="cond">Carregando…</div>
+    <div id="range" class="range">&nbsp;</div>
+    <div id="details" class="details">&nbsp;</div>
+
+    <div id="days" class="days"></div>
+
+    <footer class="foot">
+      <span class="status"><span id="dot" class="dot demo"></span><span id="updated">carregando…</span></span>
+      <span class="brand">acum<b>weather</b></span>
+    </footer>
+  </div>
+
+  <script src="cities.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

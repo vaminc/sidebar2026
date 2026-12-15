@@ -1,0 +1,4 @@
+# intermediários de build
+build/
+*.log
+*.user

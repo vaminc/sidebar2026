@@ -1,0 +1,198 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 300px;
+  height: 232px;
+  /* base escura sob o cartão: a transparência do fundo revela este tom (não o branco do WebView2) */
+  background: #070d18;
+  overflow: hidden;
+}
+
+body {
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: #eaf2ff;
+  -webkit-font-smoothing: antialiased;
+}
+
+.card {
+  position: relative;
+  width: 300px;
+  height: 232px;
+  padding: 12px 14px 10px;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(96, 165, 250, var(--sb-border-alpha, .55));
+  background: linear-gradient(160deg, rgba(15, 30, 54, var(--sb-bg-alpha, 1)) 0%, rgba(10, 20, 37, var(--sb-bg-alpha, 1)) 55%, rgba(7, 13, 24, var(--sb-bg-alpha, 1)) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 26px rgba(0, 0, 0, .35);
+  display: flex;
+  flex-direction: column;
+}
+
+/* ícone do tempo atual como marca d'água colorida (≈40% da largura) */
+.bg-icon {
+  position: absolute;
+  right: -8px;
+  top: -14px;
+  width: 120px;
+  height: 120px;
+  font-size: 104px;
+  line-height: 1;
+  text-align: center;
+  opacity: .9;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, .45));
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+}
+
+.head, .temp, .cond, .range, .days, .foot {
+  position: relative;
+  z-index: 1;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.city {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: #c7dcf7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 190px;
+}
+
+.head-actions { display: flex; align-items: center; gap: 4px; }
+
+.ghost-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, .10);
+  background: rgba(255, 255, 255, .05);
+  color: #8fb6e8;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .15s ease, color .15s ease;
+}
+.ghost-btn:hover { background: rgba(90, 140, 240, .25); color: #ffffff; }
+.ghost-btn.hidden { display: none; }
+.ghost-btn.spin { animation: spin .6s linear; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.temp {
+  margin: 6px 0 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: #f4f8ff;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-size: 58px;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -2px;
+  cursor: pointer;
+  text-align: left;
+  align-self: flex-start;
+  transition: color .15s ease;
+}
+.temp:hover { color: #ffffff; }
+
+.cond {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #e6eefc;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
+}
+
+.range {
+  font-size: 10.5px;
+  color: #93a7c4;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 230px;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, .08);
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 2px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .035);
+}
+
+.dow {
+  font-size: 9px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #8ea3c0;
+  white-space: nowrap;
+}
+
+.dicon {
+  font-size: 20px;
+  line-height: 1.1;
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .35));
+}
+
+.dt {
+  font-size: 11px;
+  font-weight: 700;
+  color: #e9f1ff;
+  white-space: nowrap;
+}
+.dt span { font-weight: 400; color: #7d92b0; }
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 5px;
+  font-size: 9.5px;
+  color: #6d819f;
+}
+
+.status { display: inline-flex; align-items: center; gap: 5px; }
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.dot.live { background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, .8); }
+.dot.demo { background: #fbbf24; box-shadow: 0 0 8px rgba(251, 191, 36, .7); }
+
+.brand { color: #8fb6e8; font-weight: 700; letter-spacing: .05em; }
+.brand b { color: #ffc45e; }

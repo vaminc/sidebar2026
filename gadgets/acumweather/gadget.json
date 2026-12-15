@@ -1,0 +1,15 @@
+{
+  "id": "acumweather",
+  "name": "AcumWeather",
+  "version": "1.0.0",
+  "author": "AcumWeather",
+  "description": "Clima atual e previsão de 4 dias com dados ao vivo — modos Mínimo (essencial) e Estendido (tudo disponível).",
+  "entry": "index.html",
+  "settings": "settings.html",
+  "width": 228,
+  "height": 172,
+  "views": {
+    "compact": { "width": 130, "height": 137 },
+    "expanded": { "width": 228, "height": 172 }
+  }
+}
