@@ -21,6 +21,7 @@ sidebar2026/
 │  ├─ climatv/           Clima TV 2026 (Open-Meteo, 27 capitais, °C/°F, 4 dias) — 300×232
 │  └─ relogio/           Relógio & Data (Intl) — 300×112
 ├─ lib/                  DLLs do SDK WebView2 (.NET) + WebView2Loader.dll (x64)
+├─ GADGETS.md            guia completo para criar gadgets (API, mensagens, exemplos)
 ├─ build.ps1             compila e monta dist/
 ├─ app.ico               ícone do executável/bandeja
 └─ dist/                 saída (gerada): sidebar2026.exe + runtime + ui/ + gadgets/
@@ -234,6 +235,9 @@ Cada gadget é uma pasta em `gadgets/` com um `gadget.json`:
 - Outros ActiveX/COM (WMI, FSO etc.) não são expostos por segurança.
 
 ## Criar um gadget novo
+
+> Guia completo com todas as funções, mensagens, `gadget.json`, transparência,
+> configurações, `views` e exemplos de código: **[GADGETS.md](GADGETS.md)**.
 
 1. Crie `gadgets/meugadget/` com `gadget.json` (id igual ao nome da pasta) e
    `index.html`.
