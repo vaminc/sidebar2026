@@ -6,6 +6,8 @@ por **WebView2 (Chromium atual)**, mantendo uma camada de compatibilidade com a 
 modules, CSS grid/flex, `backdrop-filter`, animações etc.)** e os gadgets antigos
 `.gadget` continuam funcionando na maior parte dos casos.
 
+![Sidebar 2026 em execução — AcumWeather, BigClock, Clima TV e Relógio & Data sobre o desktop](docs/img/sidebar2026-desktop.png)
+
 ```
 sidebar2026/
 ├─ src/
@@ -22,6 +24,7 @@ sidebar2026/
 │  └─ relogio/           Relógio & Data (Intl) — 300×112
 ├─ lib/                  DLLs do SDK WebView2 (.NET) + WebView2Loader.dll (x64)
 ├─ GADGETS.md            guia completo para criar gadgets (API, mensagens, exemplos)
+├─ docs/img/             capturas de tela usadas no README
 ├─ build.ps1             compila e monta dist/
 ├─ app.ico               ícone do executável/bandeja
 └─ dist/                 saída (gerada): sidebar2026.exe + runtime + ui/ + gadgets/
@@ -287,6 +290,9 @@ Cada gadget é uma pasta em `gadgets/` com um `gadget.json`:
 ## Gadgets incluídos
 
 ### Clima TV 2026 (`gadgets/climatv`) — 300×232
+
+![Clima TV 2026](docs/img/gadget-climatv.png)
+
 - Dados ao vivo da **Open-Meteo** (`fetch` HTTPS, sem chave), previsão de 4 dias.
 - **27 capitais** brasileiras (26 estados + DF), `cities.js`.
 - Unidade **°C/°F** (clique na temperatura ou em Opções) e atualização 5/10/15/30 min.
@@ -298,6 +304,9 @@ Cada gadget é uma pasta em `gadgets/` com um `gadget.json`:
 - Fallback offline determinístico se a rede falhar (indicador “demo”).
 
 ### AcumWeather (`gadgets/acumweather`) — 228×172 / 130×137
+
+![AcumWeather — modo Estendido](docs/img/gadget-acumweather.png)
+
 - Modelo moderno do antigo AcumWeather, com dois modos alternados pelo botão
   **— / □ da barra de menu do gadget**, pelo botão interno do cartão ou em Opções → Tamanho:
   - **Mínimo (130×137):** só o essencial — cidade, temperatura, ícone, condição e status.
@@ -310,6 +319,11 @@ Cada gadget é uma pasta em `gadgets/` com um `gadget.json`:
   compartilhada de transparência do shim.
 
 ### BigClock (`gadgets/bigclock`) — fonte regular, data à direita do relógio (mês 40,5% menor, ano girado 90°), tamanho 15%–100% (padrão 70%)
+
+![BigClock — transparência real por pixel, com a barra de menu à direita](docs/img/gadget-bigclock.png)
+
+![Opções do BigClock — pré-visualização da fonte, cores, tamanho e transparência](docs/img/bigclock-options.png)
+
 - Relógio grande **somente com textos/números** (sem borda, sem cartão, sem ícones),
   desenhado **nativamente pelo host** numa janela em camadas com **alfa por pixel**
   (`UpdateLayeredWindow`): com **Fundo transparente (alfa)** ligado, só os textos/números
@@ -359,6 +373,9 @@ Cada gadget é uma pasta em `gadgets/` com um `gadget.json`:
   padrão em colunas à esquerda.
 
 ### Relógio & Data (`gadgets/relogio`) — 300×112
+
+![Relógio & Data](docs/img/gadget-relogio.png)
+
 - Hora local com segundos, data completa em português (`Intl.DateTimeFormat`),
   fuso horário e semana do ano.
 - Opções (`settings.html`, engrenagem na barra): **Transparência** do fundo e da borda
