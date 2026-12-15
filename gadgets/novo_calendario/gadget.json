@@ -1,0 +1,11 @@
+{
+  "id": "novo_calendario",
+  "name": "Novo Calendário",
+  "version": "1.0.0",
+  "author": "Sidebar 2026",
+  "description": "Calendário nativo com a data do BigClock (sem a hora): dia, semana, mês e ano girado + lista dos dias da semana (o dia atual em tamanho cheio e os demais com 50% da largura).",
+  "entry": "index.html",
+  "native": "calendar",
+  "width": 360,
+  "height": 140
+}

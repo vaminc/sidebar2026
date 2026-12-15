@@ -190,6 +190,7 @@ namespace Sidebar2026
         public string ColorMin = "#f4f8ff";
         public string ColorSec = "#9fc0ff";
         public string ColorDate = "#a9c8f0";
+        public int TransparencyPercent = 0; /* 0 = opaco; 100 = quase invisível */
         /* Tamanho em % da largura de referência 100% = 900 px (limite para ajustar a
            fonte). A janela é justa ao conteúdo desenhado: margem de apenas 1 px.
            Padrão inicial 70%. */
@@ -229,6 +230,30 @@ namespace Sidebar2026
         }
         public int WindowWidth { get { return CalcWindowSize().Width; } }
         public int WindowHeight { get { return CalcWindowSize().Height; } }
+    }
+
+    /* Configuração do Novo Calendário (gadget nativo em janela em camadas). */
+    internal sealed class CalendarConfig
+    {
+        public string Font = "Segoe UI";
+        public int ScalePercent = 70;
+        public bool ShowMonth = true;
+        public bool ShowYear = true;
+        public string ColorDay = "#a9c8f0";     /* número do dia (data) */
+        public string ColorWeekday = "#f4f8ff"; /* dia da semana ativo (negrito) */
+        public string ColorMonth = "#989eaa";   /* mês e ano */
+        public int TransparencyPercent = 0;     /* 0 = opaco; 100 = quase invisível */
+
+        public const int DefaultScalePercent = 70;
+        public const int MinScalePercent = 15;
+        public const int MaxScalePercent = 100;
+
+        public int ClampedScalePercent
+        {
+            get { return Math.Max(MinScalePercent, Math.Min(MaxScalePercent, ScalePercent)); }
+        }
+        public float Scale { get { return ClampedScalePercent / 100f; } }
+        public string EffectiveFont { get { return string.IsNullOrEmpty(Font) ? "Segoe UI" : Font; } }
     }
 
     /* Layout do BigClock: calcula posições e a caixa real (tinta + sombras) para a
@@ -738,9 +763,20 @@ namespace Sidebar2026
         }
     }
 
+    /* Interface comum aos gadgets nativos em janela em camadas (BigClock, Calendário). */
+    internal interface INativeGadget
+    {
+        void BeginDragFromCursor();
+        void UpdateDrag();
+        void EndDrag();
+        void Reload();
+        void OpenOptions();
+        void CloseFromToolbar();
+    }
+
     /* BigClock nativo: janela em camadas (UpdateLayeredWindow) com alfa por pixel —
        apenas os textos/números aparecem sobre o desktop (transparência real). */
-    internal sealed class ClockForm : GadgetWindowBase
+    internal sealed class ClockForm : GadgetWindowBase, INativeGadget
     {
         [StructLayout(LayoutKind.Sequential)]
         private struct POINT { public int X; public int Y; }
@@ -808,7 +844,7 @@ namespace Sidebar2026
 
             Size = ClockSize();
 
-            _toolbar = new ClockToolbar(this);
+            _toolbar = new ClockToolbar(this, "BigClock", true);
             _hoverTimer = new System.Windows.Forms.Timer();
             _hoverTimer.Interval = 30;
             _hoverTimer.Tick += delegate { HoverTick(); };
@@ -901,8 +937,8 @@ namespace Sidebar2026
             catch (Exception) { }
         }
 
-        internal void OpenOptions() { _app.OpenSettings(_info.Id, ""); }
-        internal void CloseFromToolbar() { _app.HideGadget(_info.Id); }
+        public void OpenOptions() { _app.OpenSettings(_info.Id, ""); }
+        public void CloseFromToolbar() { _app.HideGadget(_info.Id); }
 
         internal Point GetToolbarLocation()
         {
@@ -971,14 +1007,14 @@ namespace Sidebar2026
         }
 
         /* ---------- arrastar (pelos números ou pelo botão da barra) ---------- */
-        internal void BeginDragFromCursor()
+        public void BeginDragFromCursor()
         {
             _dragStartCursor = Cursor.Position;
             _dragStartLoc = Location;
             _dragging = true;
         }
 
-        internal void UpdateDrag()
+        public void UpdateDrag()
         {
             if (!_dragging) return;
             Point p = Cursor.Position;
@@ -986,7 +1022,7 @@ namespace Sidebar2026
             if (_toolbar.Visible) PositionToolbar();
         }
 
-        internal void EndDrag()
+        public void EndDrag()
         {
             if (!_dragging) return;
             _dragging = false;
@@ -1159,7 +1195,7 @@ namespace Sidebar2026
                             }
                         }
                     }
-                    PushLayered(bmp, W, H);
+                    PushLayered(bmp, W, H, Cfg.TransparencyPercent);
                 }
             }
             catch (Exception ex) { _app.Log("ClockForm Redraw EX: " + ex.Message); }
@@ -1169,7 +1205,7 @@ namespace Sidebar2026
             }
         }
 
-        private void PushLayered(Bitmap bmp, int w, int h)
+        private void PushLayered(Bitmap bmp, int w, int h, int transparencyPct)
         {
             IntPtr screenDc = GetDC(IntPtr.Zero);
             IntPtr memDc = CreateCompatibleDC(screenDc);
@@ -1191,7 +1227,7 @@ namespace Sidebar2026
                 BLENDFUNCTION blend = new BLENDFUNCTION();
                 blend.BlendOp = 0;
                 blend.BlendFlags = 0;
-                blend.SourceConstantAlpha = 255;
+                blend.SourceConstantAlpha = (byte)AlphaFromTransparency(transparencyPct);
                 blend.AlphaFormat = 1; /* AC_SRC_ALPHA */
                 UpdateLayeredWindow(Handle, screenDc, ref dst, ref size, memDc, ref src, 0, ref blend, 2);
             }
@@ -1203,12 +1239,22 @@ namespace Sidebar2026
                 ReleaseDC(IntPtr.Zero, screenDc);
             }
         }
+
+        /* 0% = 255 (opaco); 100% = 1 (quase invisível, mas ainda clicável) */
+        internal static int AlphaFromTransparency(int transparencyPct)
+        {
+            int t = Math.Max(0, Math.Min(100, transparencyPct));
+            int a = 255 - (int)Math.Round(255.0 * t / 100.0);
+            if (a < 1) a = 1;
+            if (a > 255) a = 255;
+            return a;
+        }
     }
 
-    /* Barra de menu flutuante do BigClock (move, opções, recarregar, fechar). */
+    /* Barra de menu flutuante dos gadgets nativos (BigClock, Novo Calendário). */
     internal sealed class ClockToolbar : Form
     {
-        private readonly ClockForm _clock;
+        private readonly INativeGadget _owner;
         private readonly ToolTip _tips = new ToolTip();
         private bool _allowClose = false;
 
@@ -1224,20 +1270,22 @@ namespace Sidebar2026
             }
         }
 
-        public ClockToolbar(ClockForm clock)
+        public ClockToolbar(INativeGadget owner, string title, bool showSettings)
         {
-            _clock = clock;
-            Text = "BigClock";
+            _owner = owner;
+            Text = title;
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
             TopMost = true;
-            Size = new Size(28, 100);
+            int buttonCount = showSettings ? 4 : 3;
+            int barH = 4 + buttonCount * 24;
+            Size = new Size(28, barH);
             BackColor = Color.FromArgb(8, 14, 26);
             DoubleBuffered = true;
             try
             {
-                using (GraphicsPath gp = Util.RoundRectPath(0, 0, 28, 100, 9))
+                using (GraphicsPath gp = Util.RoundRectPath(0, 0, 28, barH, 9))
                 {
                     Region old = Region;
                     Region = new Region(gp);
@@ -1247,9 +1295,13 @@ namespace Sidebar2026
             catch (Exception) { }
 
             int y = 3;
-            Button bm = MakeButton("\u283F", "Segure e arraste para mover (ou arraste pelos números)", 3, y, Color.FromArgb(207, 224, 255)); y += 24;
-            Button bo = MakeButton("\u2699", "Opções do BigClock", 3, y, Color.FromArgb(255, 210, 122)); y += 24;
-            Button br = MakeButton("\u21BB", "Atualizar relógio", 3, y, Color.FromArgb(207, 224, 255)); y += 24;
+            Button bm = MakeButton("\u283F", "Segure e arraste para mover (ou arraste pelo gadget)", 3, y, Color.FromArgb(207, 224, 255)); y += 24;
+            Button bo = null;
+            if (showSettings)
+            {
+                bo = MakeButton("\u2699", "Opções do gadget", 3, y, Color.FromArgb(255, 210, 122)); y += 24;
+            }
+            Button br = MakeButton("\u21BB", "Atualizar", 3, y, Color.FromArgb(207, 224, 255)); y += 24;
             Button bc = MakeButton("\u2715", "Fechar gadget (reativar em Bandeja → Gadgets)", 3, y, Color.FromArgb(207, 224, 255));
 
             bm.MouseDown += delegate(object s, MouseEventArgs e)
@@ -1257,18 +1309,18 @@ namespace Sidebar2026
                 if (e.Button == MouseButtons.Left)
                 {
                     try { bm.Capture = true; } catch (Exception) { }
-                    _clock.BeginDragFromCursor();
+                    _owner.BeginDragFromCursor();
                 }
             };
-            bm.MouseMove += delegate(object s, MouseEventArgs e) { _clock.UpdateDrag(); };
+            bm.MouseMove += delegate(object s, MouseEventArgs e) { _owner.UpdateDrag(); };
             bm.MouseUp += delegate(object s, MouseEventArgs e)
             {
-                _clock.EndDrag();
+                _owner.EndDrag();
                 try { bm.Capture = false; } catch (Exception) { }
             };
-            bo.Click += delegate { _clock.OpenOptions(); };
-            br.Click += delegate { _clock.Reload(); };
-            bc.Click += delegate { _clock.CloseFromToolbar(); };
+            if (bo != null) bo.Click += delegate { _owner.OpenOptions(); };
+            br.Click += delegate { _owner.Reload(); };
+            bc.Click += delegate { _owner.CloseFromToolbar(); };
 
             Paint += delegate(object s, PaintEventArgs e)
             {
@@ -1304,6 +1356,907 @@ namespace Sidebar2026
         }
     }
 
+    /* Layout do Novo Calendário: bloco de data do BigClock (sem a hora) +
+       lista dos dias da semana; o dia atual fica em tamanho cheio e os demais
+       com 50% da largura (fonte 50% menor). */
+    internal sealed class CalendarLayout
+    {
+        public static readonly string[] WeekOrder = new string[] { "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo" };
+        public const float WindowMargin = 1f;
+
+        public float K, ShDX, ShDY;
+        public int Radius, W, H, ActiveIndex;
+        public float Tx, Ty;
+        public Color CH, CD, CInactive, CLight;
+        public bool ShowMonth, ShowYear;
+        public string DayStr, MonthStr, YearStr;
+        public Font Df, Mf, DfBig, Yf, DfSmall, DfActive;
+        public float DayX, DayY, MoX, MoY, YearTx, YearTy;
+        public RectangleF DayB, YrB, MoB;
+        public float[] RowX = new float[7];
+        public float[] RowY = new float[7];
+        public float[] RowW = new float[7];
+        public bool[] RowActive = new bool[7];
+
+        public void DisposeFonts()
+        {
+            DisposeFont(ref Df);
+            DisposeFont(ref Mf);
+            DisposeFont(ref DfBig);
+            DisposeFont(ref Yf);
+            DisposeFont(ref DfSmall);
+            DisposeFont(ref DfActive);
+        }
+
+        private static void DisposeFont(ref Font f)
+        {
+            if (f != null)
+            {
+                try { f.Dispose(); } catch (Exception) { }
+                f = null;
+            }
+        }
+
+        /* Bloco de data do BigClock (sem a hora):
+             coluna 1: dia grande (ex.: 14) e, abaixo, o mês (opcional)
+             coluna 2: dias da semana em lista (Segunda..Domingo; ativo em negrito/tamanho
+                       cheio; inativos com 50% da largura)
+             coluna 3: ano girado 90° anti-horário (opcional) */
+        public static CalendarLayout Build(CalendarConfig cfg, Graphics g, StringFormat fmt, DateTime now)
+        {
+            CalendarLayout L = new CalendarLayout();
+            float k = cfg.Scale;
+            string fontName = cfg.EffectiveFont;
+            L.K = k;
+            L.ShDX = 3f * k;
+            L.ShDY = 4f * k;
+            L.Radius = Math.Max(3, (int)Math.Round(42f * k));
+            L.ShowMonth = cfg.ShowMonth;
+            L.ShowYear = cfg.ShowYear;
+            L.CH = Util.ParseHexColor(cfg.ColorWeekday, Color.FromArgb(244, 248, 255));
+            L.CD = Util.ParseHexColor(cfg.ColorDay, Color.FromArgb(169, 200, 240));
+            L.CInactive = Color.FromArgb(96, 102, 114); /* cinza fixo dos dias não ativos */
+            L.CLight = Util.ParseHexColor(cfg.ColorMonth, Color.FromArgb(152, 158, 170));
+            L.DayStr = now.Day.ToString();
+            L.MonthStr = ClockLayout.MonthNames[now.Month - 1];
+            L.YearStr = now.Year.ToString();
+
+            L.Df = new Font(fontName, 40f * k, FontStyle.Regular, GraphicsUnit.Pixel);
+            L.DfSmall = new Font(fontName, 20f * k, FontStyle.Regular, GraphicsUnit.Pixel);
+            L.DfActive = new Font(fontName, 40f * k, FontStyle.Bold, GraphicsUnit.Pixel);
+
+            int active = ((int)now.DayOfWeek + 6) % 7; /* Monday=0 .. Sunday=6 */
+            L.ActiveIndex = active;
+
+            float weekGap = 5f * k;
+            float cursorY = 0f;
+            float col2W = 0f;
+            for (int i = 0; i < 7; i++)
+            {
+                bool isAct = (i == active);
+                Font f = isAct ? L.DfActive : L.DfSmall;
+                string nm = WeekOrder[i];
+                RectangleF ib = ClockLayout.InkBounds(nm, f, fmt);
+                L.RowActive[i] = isAct;
+                L.RowW[i] = ib.Width;
+                L.RowY[i] = cursorY - ib.Y;
+                L.RowX[i] = -ib.X; /* relativo à coluna 2 (recebe col2Left abaixo) */
+                cursorY += ib.Height + weekGap;
+                if (ib.Width > col2W) col2W = ib.Width;
+            }
+            cursorY -= weekGap;
+            float targetH = Math.Max(1f, cursorY);
+
+            /* data (dia grande): 70% da altura da coluna, alinhada a 10% do topo */
+            RectangleF dayB0 = ClockLayout.InkBounds(L.DayStr, L.Df, fmt);
+            float dayTargetH = 0.70f * targetH;
+            float daySize = 40f * k * (dayTargetH / Math.Max(0.01f, dayB0.Height));
+            try { L.DfBig = new Font(fontName, Math.Max(4f, daySize), FontStyle.Regular, GraphicsUnit.Pixel); }
+            catch (Exception) { L.DfBig = new Font(fontName, 40f * k, FontStyle.Regular, GraphicsUnit.Pixel); }
+            L.DayB = ClockLayout.InkBounds(L.DayStr, L.DfBig, fmt);
+            float dayInkTop = 0.10f * targetH;
+            float dayInkBottom = dayInkTop + L.DayB.Height;
+
+            /* mês (opcional): logo abaixo da data, com a largura dos 2 caracteres do dia */
+            float monthTop = 0f;
+            float monthBottom = 0f;
+            if (cfg.ShowMonth)
+            {
+                RectangleF moBase = ClockLayout.InkBounds(L.MonthStr, L.Df, fmt);
+                float monthSize = 40f * k * (L.DayB.Width / Math.Max(0.01f, moBase.Width));
+                try { L.Mf = new Font(fontName, Math.Max(4f, monthSize), FontStyle.Regular, GraphicsUnit.Pixel); }
+                catch (Exception) { L.Mf = new Font(fontName, 40f * k, FontStyle.Regular, GraphicsUnit.Pixel); }
+                L.MoB = ClockLayout.InkBounds(L.MonthStr, L.Mf, fmt);
+                float monthGap = 4f * k;
+                monthTop = dayInkBottom + monthGap;
+                monthBottom = monthTop + L.MoB.Height;
+            }
+
+            /* ano girado (opcional): 50% da altura da coluna, alinhado ao topo com 6 px */
+            if (cfg.ShowYear)
+            {
+                RectangleF yrB0 = ClockLayout.InkBounds(L.YearStr, L.Df, fmt);
+                float yearTargetH = 0.50f * targetH;
+                float yearSize = 40f * k * (yearTargetH / Math.Max(0.01f, yrB0.Width));
+                try { L.Yf = new Font(fontName, Math.Max(4f, yearSize), FontStyle.Regular, GraphicsUnit.Pixel); }
+                catch (Exception) { L.Yf = new Font(fontName, 40f * k, FontStyle.Regular, GraphicsUnit.Pixel); }
+                L.YrB = ClockLayout.InkBounds(L.YearStr, L.Yf, fmt);
+            }
+
+            float gapDay = 26f * k;
+            float gapYear = 20f * k;
+            float col1W = cfg.ShowMonth ? Math.Max(L.DayB.Width, L.MoB.Width) : L.DayB.Width;
+            float col1Left = 0f;
+            float col2Left = col1Left + col1W + gapDay;
+            float col3Left = col2Left + col2W + gapYear;
+            float col3W = cfg.ShowYear ? L.YrB.Height : 0f;
+
+            L.DayX = col1Left + (col1W - L.DayB.Width) / 2f - L.DayB.X;
+            L.DayY = dayInkTop - L.DayB.Y; /* topo da tinta da data a 10% do topo */
+            if (cfg.ShowMonth)
+            {
+                L.MoX = col1Left + (col1W - L.MoB.Width) / 2f - L.MoB.X;
+                L.MoY = monthTop - L.MoB.Y;
+            }
+            for (int i = 0; i < 7; i++) L.RowX[i] += col2Left;
+            if (cfg.ShowYear)
+            {
+                L.YearTx = col3Left - L.YrB.Y;
+                /* topo da tinta do ano a 6 px da borda superior da janela (1 px é a margem) */
+                float yearTop = Math.Max(0f, 6f - WindowMargin);
+                L.YearTy = yearTop + L.YrB.X + L.YrB.Width;
+            }
+
+            float dateW = cfg.ShowYear ? (col3Left + col3W) : (col2Left + col2W);
+            float maxX = dateW + L.ShDX;
+            float maxY = Math.Max(targetH, monthBottom) + L.ShDY;
+            float margin = WindowMargin;
+            L.Tx = margin;
+            L.Ty = margin;
+            L.W = Math.Max(1, (int)Math.Ceiling(maxX + 2f * margin));
+            L.H = Math.Max(1, (int)Math.Ceiling(maxY + 2f * margin));
+            return L;
+        }
+    }
+
+    /* Novo Calendário nativo: janela em camadas (alfa por pixel) com o bloco de data
+       do BigClock (sem hora) e a lista de dias da semana. */
+    internal sealed class CalendarForm : GadgetWindowBase, INativeGadget
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT { public int X; public int Y; }
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SIZE { public int cx; public int cy; }
+        [StructLayout(LayoutKind.Sequential, Pack = 1)]
+        private struct BLENDFUNCTION { public byte BlendOp; public byte BlendFlags; public byte SourceConstantAlpha; public byte AlphaFormat; }
+
+        [DllImport("user32.dll")]
+        private static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref POINT pptDst, ref SIZE psize, IntPtr hdcSrc, ref POINT pptSrc, int crKey, ref BLENDFUNCTION pblend, int dwFlags);
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetDC(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+        [DllImport("gdi32.dll")]
+        private static extern IntPtr CreateCompatibleDC(IntPtr hDC);
+        [DllImport("gdi32.dll")]
+        private static extern bool DeleteDC(IntPtr hdc);
+        [DllImport("gdi32.dll")]
+        private static extern IntPtr SelectObject(IntPtr hDC, IntPtr hObject);
+        [DllImport("gdi32.dll")]
+        private static extern bool DeleteObject(IntPtr hObject);
+        [DllImport("user32.dll")]
+        private static extern bool GetCursorPos(out POINT lpPoint);
+
+        private readonly SidebarApp _app;
+        private readonly GadgetInfo _info;
+        private readonly ClockToolbar _toolbar;
+        private readonly System.Windows.Forms.Timer _hoverTimer;
+        private readonly System.Windows.Forms.Timer _dayTimer;
+        private bool _allowClose = false;
+        private bool _toolbarShown = false;
+        private bool _dragging = false;
+        private Point _dragStartCursor;
+        private Point _dragStartLoc;
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ExStyle |= 0x00080000; /* WS_EX_LAYERED */
+                return cp;
+            }
+        }
+
+        public CalendarForm(SidebarApp app, GadgetInfo info, Point location, bool topMost)
+            : base(app, info)
+        {
+            _app = app;
+            _info = info;
+            Text = "Sidebar 2026 - " + info.Name;
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.Manual;
+            Location = location;
+            TopMost = topMost;
+            DoubleBuffered = true;
+            try
+            {
+                string ico = Path.Combine(app.BaseDir, "app.ico");
+                if (File.Exists(ico)) Icon = new Icon(ico);
+            }
+            catch (Exception) { }
+
+            Size = CalendarSize();
+
+            _toolbar = new ClockToolbar(this, info.Name, true);
+            _hoverTimer = new System.Windows.Forms.Timer();
+            _hoverTimer.Interval = 30;
+            _hoverTimer.Tick += delegate { HoverTick(); };
+            _dayTimer = new System.Windows.Forms.Timer();
+            _dayTimer.Interval = 500;
+            _dayTimer.Tick += delegate { Redraw(); };
+
+            VisibleChanged += delegate
+            {
+                if (Visible)
+                {
+                    _hoverTimer.Start();
+                    _dayTimer.Start();
+                    ApplyConfig();
+                }
+                else
+                {
+                    _hoverTimer.Stop();
+                    _dayTimer.Stop();
+                    _toolbarShown = false;
+                    _toolbar.Hide();
+                }
+            };
+            HandleCreated += delegate { Redraw(); };
+            FormClosing += delegate(object s, FormClosingEventArgs e)
+            {
+                if (!_allowClose)
+                {
+                    e.Cancel = true;
+                    _app.SavePosition(_info.Id, Location);
+                    Hide();
+                }
+                else
+                {
+                    _hoverTimer.Stop();
+                    _dayTimer.Stop();
+                    _toolbar.AllowClose();
+                    _toolbar.Close();
+                }
+            };
+        }
+
+        public override void AllowClose() { _allowClose = true; }
+        public override void Reload() { Redraw(); }
+        public override void NotifySettingsClosed(string action) { }
+
+        public override void SyncTopMost()
+        {
+            try { _toolbar.TopMost = TopMost; } catch (Exception) { }
+        }
+
+        private CalendarConfig Cfg { get { return _app.GetCalendarConfig(); } }
+
+        private Size CalendarSize()
+        {
+            return MeasureWindow(Cfg);
+        }
+
+        public static Size MeasureWindow(CalendarConfig cfg)
+        {
+            try
+            {
+                using (Bitmap bmp = new Bitmap(1, 1, PixelFormat.Format32bppArgb))
+                using (Graphics g = Graphics.FromImage(bmp))
+                {
+                    CalendarLayout L = CalendarLayout.Build(cfg, g, StringFormat.GenericTypographic, DateTime.Now);
+                    Size s = new Size(L.W, L.H);
+                    L.DisposeFonts();
+                    return s;
+                }
+            }
+            catch (Exception) { return new Size(277, 124); }
+        }
+
+        public void ApplyConfig()
+        {
+            Size target = CalendarSize();
+            if (Size != target) Size = target;
+            KeepOnScreen();
+            Redraw();
+            if (_toolbarShown) PositionToolbar();
+        }
+
+        private void KeepOnScreen()
+        {
+            try
+            {
+                Rectangle wa = Screen.FromPoint(new Point(Left + Width / 2, Top + Height / 2)).WorkingArea;
+                int nx = Left, ny = Top;
+                int rightReserve = _toolbar.Width + 1;
+                if (nx + Width + rightReserve > wa.Right) nx = wa.Right - Width - rightReserve;
+                if (ny + Height > wa.Bottom) ny = wa.Bottom - Height;
+                if (nx < wa.Left) nx = wa.Left;
+                if (ny < wa.Top) ny = wa.Top;
+                if (nx != Left || ny != Top) Location = new Point(nx, ny);
+            }
+            catch (Exception) { }
+        }
+
+        public void OpenOptions() { _app.OpenSettings(_info.Id, ""); }
+        public void CloseFromToolbar() { _app.HideGadget(_info.Id); }
+
+        internal Point GetToolbarLocation()
+        {
+            Rectangle wa = Screen.FromPoint(new Point(Left + Width / 2, Top + Height / 2)).WorkingArea;
+            int x = Right + 1;
+            if (x + _toolbar.Width > wa.Right) x = Left - _toolbar.Width - 1;
+            return new Point(x, Top);
+        }
+
+        private void PositionToolbar()
+        {
+            try { _toolbar.Location = GetToolbarLocation(); } catch (Exception) { }
+        }
+
+        private void ShowToolbar()
+        {
+            _toolbar.TopMost = TopMost;
+            PositionToolbar();
+            if (!_toolbar.Visible) _toolbar.Show();
+            try { _toolbar.BringToFront(); } catch (Exception) { }
+        }
+
+        private void HoverTick()
+        {
+            if (!Visible) return;
+            POINT p;
+            if (!GetCursorPos(out p)) return;
+            Point pt = new Point(p.X, p.Y);
+            bool over = new Rectangle(Location, Size).Contains(pt);
+            if (!over && _toolbar.Visible)
+            {
+                if (new Rectangle(_toolbar.Location, _toolbar.Size).Contains(pt)) over = true;
+                else if (_toolbar.Left >= Left)
+                {
+                    int gapW = _toolbar.Left - Right;
+                    if (gapW > 0)
+                    {
+                        Rectangle gap = new Rectangle(Right, _toolbar.Top, gapW, _toolbar.Height);
+                        if (gap.Contains(pt)) over = true;
+                    }
+                }
+                else
+                {
+                    int gapW = Left - _toolbar.Right;
+                    if (gapW > 0)
+                    {
+                        Rectangle gap = new Rectangle(_toolbar.Right, _toolbar.Top, gapW, _toolbar.Height);
+                        if (gap.Contains(pt)) over = true;
+                    }
+                }
+            }
+            if (over)
+            {
+                if (!_toolbarShown || !_toolbar.Visible)
+                {
+                    _toolbarShown = true;
+                    ShowToolbar();
+                }
+            }
+            else if (_toolbarShown)
+            {
+                _toolbarShown = false;
+                _toolbar.Hide();
+            }
+        }
+
+        public void BeginDragFromCursor()
+        {
+            _dragStartCursor = Cursor.Position;
+            _dragStartLoc = Location;
+            _dragging = true;
+        }
+
+        public void UpdateDrag()
+        {
+            if (!_dragging) return;
+            Point p = Cursor.Position;
+            Location = new Point(_dragStartLoc.X + (p.X - _dragStartCursor.X), _dragStartLoc.Y + (p.Y - _dragStartCursor.Y));
+            if (_toolbar.Visible) PositionToolbar();
+        }
+
+        public void EndDrag()
+        {
+            if (!_dragging) return;
+            _dragging = false;
+            _app.SavePosition(_info.Id, Location);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Right)
+            {
+                _app.ShowGadgetMenu(this, _info);
+                return;
+            }
+            if (e.Button == MouseButtons.Left)
+            {
+                BeginDragFromCursor();
+                try { Capture = true; } catch (Exception) { }
+            }
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            UpdateDrag();
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (_dragging)
+            {
+                EndDrag();
+                try { Capture = false; } catch (Exception) { }
+            }
+        }
+
+        private void Redraw()
+        {
+            if (!IsHandleCreated) return;
+            CalendarLayout L = null;
+            try
+            {
+                StringFormat fmt = StringFormat.GenericTypographic;
+                DateTime now = DateTime.Now;
+                using (Bitmap measureBmp = new Bitmap(1, 1, PixelFormat.Format32bppArgb))
+                using (Graphics mg = Graphics.FromImage(measureBmp))
+                {
+                    L = CalendarLayout.Build(Cfg, mg, fmt, now);
+                }
+                int W = L.W, H = L.H;
+                if (Width != W || Height != H) Size = new Size(W, H);
+
+                using (Bitmap bmp = new Bitmap(W, H, PixelFormat.Format32bppArgb))
+                {
+                    using (Graphics g = Graphics.FromImage(bmp))
+                    {
+                        g.Clear(Color.Transparent);
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        g.TextRenderingHint = TextRenderingHint.AntiAlias;
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.TranslateTransform(L.Tx, L.Ty);
+
+                        using (SolidBrush shadow = new SolidBrush(Color.FromArgb(120, 0, 0, 0)))
+                        using (SolidBrush bd = new SolidBrush(L.CD))
+                        using (SolidBrush bAct = new SolidBrush(L.CH))
+                        using (SolidBrush bGray = new SolidBrush(L.CInactive))
+                        using (SolidBrush bLight = new SolidBrush(L.CLight))
+                        {
+                            /* sombras: dia grande, mês (se visível) e ano girado (se visível) */
+                            g.DrawString(L.DayStr, L.DfBig, shadow, L.DayX + L.ShDX, L.DayY + L.ShDY, fmt);
+                            if (L.ShowMonth)
+                                g.DrawString(L.MonthStr, L.Mf, shadow, L.MoX + L.ShDX, L.MoY + L.ShDY, fmt);
+                            if (L.ShowYear)
+                            {
+                                GraphicsState stS = g.Save();
+                                g.TranslateTransform(L.YearTx + L.ShDX, L.YearTy + L.ShDY);
+                                g.RotateTransform(-90f);
+                                g.DrawString(L.YearStr, L.Yf, shadow, 0f, 0f, fmt);
+                                g.Restore(stS);
+                            }
+                            /* sombra dos dias da semana (ativo em negrito; inativos 50%) */
+                            for (int i = 0; i < 7; i++)
+                            {
+                                bool act = L.RowActive[i];
+                                Font f = act ? L.DfActive : L.DfSmall;
+                                g.DrawString(CalendarLayout.WeekOrder[i], f, shadow, L.RowX[i] + L.ShDX, L.RowY[i] + L.ShDY, fmt);
+                            }
+
+                            /* texto: dia grande (cor da data), mês e ano (cor do mês) */
+                            g.DrawString(L.DayStr, L.DfBig, bd, L.DayX, L.DayY, fmt);
+                            if (L.ShowMonth)
+                                g.DrawString(L.MonthStr, L.Mf, bLight, L.MoX, L.MoY, fmt);
+                            if (L.ShowYear)
+                            {
+                                GraphicsState stM = g.Save();
+                                g.TranslateTransform(L.YearTx, L.YearTy);
+                                g.RotateTransform(-90f);
+                                g.DrawString(L.YearStr, L.Yf, bLight, 0f, 0f, fmt);
+                                g.Restore(stM);
+                            }
+
+                            /* dias da semana: ativo (branco, negrito, tamanho cheio); inativos (cinza escuro, 50%) */
+                            for (int i = 0; i < 7; i++)
+                            {
+                                bool act = L.RowActive[i];
+                                Font f = act ? L.DfActive : L.DfSmall;
+                                g.DrawString(CalendarLayout.WeekOrder[i], f, act ? bAct : bGray, L.RowX[i], L.RowY[i], fmt);
+                            }
+                        }
+                    }
+                    PushLayered(bmp, W, H, Cfg.TransparencyPercent);
+                }
+            }
+            catch (Exception ex) { _app.Log("CalendarForm Redraw EX: " + ex.Message); }
+            finally
+            {
+                if (L != null) L.DisposeFonts();
+            }
+        }
+
+        private void PushLayered(Bitmap bmp, int w, int h, int transparencyPct)
+        {
+            IntPtr screenDc = GetDC(IntPtr.Zero);
+            IntPtr memDc = CreateCompatibleDC(screenDc);
+            IntPtr hBitmap = IntPtr.Zero;
+            IntPtr oldBitmap = IntPtr.Zero;
+            try
+            {
+                hBitmap = bmp.GetHbitmap(Color.FromArgb(0));
+                oldBitmap = SelectObject(memDc, hBitmap);
+                POINT dst = new POINT();
+                dst.X = Left;
+                dst.Y = Top;
+                SIZE size = new SIZE();
+                size.cx = w;
+                size.cy = h;
+                POINT src = new POINT();
+                src.X = 0;
+                src.Y = 0;
+                BLENDFUNCTION blend = new BLENDFUNCTION();
+                blend.BlendOp = 0;
+                blend.BlendFlags = 0;
+                blend.SourceConstantAlpha = (byte)ClockForm.AlphaFromTransparency(transparencyPct);
+                blend.AlphaFormat = 1; /* AC_SRC_ALPHA */
+                UpdateLayeredWindow(Handle, screenDc, ref dst, ref size, memDc, ref src, 0, ref blend, 2);
+            }
+            finally
+            {
+                if (oldBitmap != IntPtr.Zero) SelectObject(memDc, oldBitmap);
+                if (hBitmap != IntPtr.Zero) DeleteObject(hBitmap);
+                DeleteDC(memDc);
+                ReleaseDC(IntPtr.Zero, screenDc);
+            }
+        }
+    }
+
+    /* Opções nativas do Novo Calendário: fonte (20 padrões do Windows), cores de
+       data/dia/mês, mostrar/ocultar mês e ano, e zoom de 15% a 100%. */
+    internal sealed class CalendarSettingsForm : Form
+    {
+        private static readonly string[] Fonts = new string[] {
+            "Segoe UI", "Arial", "Arial Black", "Calibri", "Cambria",
+            "Candara", "Comic Sans MS", "Consolas", "Constantia", "Corbel",
+            "Courier New", "Georgia", "Impact", "Lucida Console", "Lucida Sans Unicode",
+            "Palatino Linotype", "Tahoma", "Times New Roman", "Trebuchet MS", "Verdana"
+        };
+
+        public CalendarConfig Config;
+        private ComboBox _font;
+        private Label _preview;
+        private Font _previewFont;
+        private Button _colDia, _colSem, _colMes;
+        private CheckBox _chkMonth, _chkYear;
+        private TrackBar _zoom;
+        private Label _zoomVal;
+        private TrackBar _transp;
+        private Label _transpVal;
+        private Color _cDia, _cSem, _cMes;
+
+        public CalendarSettingsForm(CalendarConfig current)
+        {
+            Config = new CalendarConfig();
+            if (current != null)
+            {
+                Config.Font = current.Font;
+                Config.ScalePercent = current.ClampedScalePercent;
+                Config.ShowMonth = current.ShowMonth;
+                Config.ShowYear = current.ShowYear;
+                Config.ColorDay = current.ColorDay;
+                Config.ColorWeekday = current.ColorWeekday;
+                Config.ColorMonth = current.ColorMonth;
+                Config.TransparencyPercent = current.TransparencyPercent;
+            }
+            _cDia = Util.ParseHexColor(Config.ColorDay, Color.FromArgb(169, 200, 240));
+            _cSem = Util.ParseHexColor(Config.ColorWeekday, Color.FromArgb(244, 248, 255));
+            _cMes = Util.ParseHexColor(Config.ColorMonth, Color.FromArgb(152, 158, 170));
+
+            Text = "Novo Calendário — Opções";
+            StartPosition = FormStartPosition.CenterScreen;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            ShowInTaskbar = false;
+            TopMost = true;
+            ClientSize = new Size(384, 472);
+            BackColor = Color.FromArgb(13, 20, 34);
+            ForeColor = Color.FromArgb(232, 238, 252);
+            Font = new Font("Segoe UI", 9f);
+
+            int x0 = 20, xCtl = 105;
+
+            Label lFont = new Label();
+            lFont.Text = "Fonte";
+            lFont.Location = new Point(x0, 22);
+            lFont.AutoSize = true;
+            Controls.Add(lFont);
+            _font = new ComboBox();
+            _font.DropDownStyle = ComboBoxStyle.DropDownList;
+            _font.Location = new Point(xCtl, 18);
+            _font.Width = 256;
+            _font.BackColor = Color.FromArgb(17, 29, 51);
+            _font.ForeColor = Color.FromArgb(232, 238, 252);
+            _font.FlatStyle = FlatStyle.Flat;
+            for (int i = 0; i < Fonts.Length; i++) _font.Items.Add(Fonts[i]);
+            _font.SelectedItem = Config.Font;
+            if (_font.SelectedIndex < 0) _font.SelectedIndex = 0;
+            _font.SelectedIndexChanged += delegate { UpdateFontPreview(); };
+            Controls.Add(_font);
+
+            Label lPrev = new Label();
+            lPrev.Text = "Pré-visualização da fonte (aplicada só ao clicar em OK)";
+            lPrev.Location = new Point(x0, 58);
+            lPrev.AutoSize = true;
+            lPrev.ForeColor = Color.FromArgb(127, 147, 181);
+            Controls.Add(lPrev);
+            Panel prevBox = new Panel();
+            prevBox.Location = new Point(x0, 78);
+            prevBox.Size = new Size(344, 50);
+            prevBox.BackColor = Color.FromArgb(9, 16, 29);
+            prevBox.Paint += delegate(object s, PaintEventArgs e)
+            {
+                using (Pen p = new Pen(Color.FromArgb(48, 74, 126), 1f))
+                using (GraphicsPath gp = Util.RoundRectPath(0, 0, prevBox.Width - 1, prevBox.Height - 1, 10))
+                    e.Graphics.DrawPath(p, gp);
+            };
+            _preview = new Label();
+            _preview.Dock = DockStyle.Fill;
+            _preview.TextAlign = ContentAlignment.MiddleCenter;
+            _preview.BackColor = Color.Transparent;
+            _preview.ForeColor = Color.FromArgb(232, 238, 252);
+            _preview.Text = "14  Segunda  Dezembro";
+            prevBox.Controls.Add(_preview);
+            Controls.Add(prevBox);
+
+            Label lCol = new Label();
+            lCol.Text = "Cores";
+            lCol.Location = new Point(x0, 152);
+            lCol.AutoSize = true;
+            Controls.Add(lCol);
+            _colDia = MakeColorButton("Data", xCtl, 148, 78, _cDia);
+            _colSem = MakeColorButton("Dia", xCtl + 84, 148, 78, _cSem);
+            _colMes = MakeColorButton("Mês", xCtl + 168, 148, 78, _cMes);
+
+            Label lShow = new Label();
+            lShow.Text = "Mostrar";
+            lShow.Location = new Point(x0, 196);
+            lShow.AutoSize = true;
+            Controls.Add(lShow);
+            _chkMonth = MakeCheck("Mês", xCtl, 192, Config.ShowMonth, 78);
+            _chkYear = MakeCheck("Ano", xCtl + 88, 192, Config.ShowYear, 78);
+
+            Label lZoom = new Label();
+            lZoom.Text = "Zoom";
+            lZoom.Location = new Point(x0, 246);
+            lZoom.AutoSize = true;
+            Controls.Add(lZoom);
+            _zoom = new TrackBar();
+            _zoom.Minimum = CalendarConfig.MinScalePercent;
+            _zoom.Maximum = CalendarConfig.MaxScalePercent;
+            _zoom.TickFrequency = 5;
+            _zoom.SmallChange = 5;
+            _zoom.LargeChange = 10;
+            _zoom.MinimumSize = new Size(0, 0);
+            _zoom.AutoSize = false;
+            _zoom.Size = new Size(196, 34);
+            _zoom.Location = new Point(xCtl - 6, 234);
+            _zoom.Value = Math.Max(_zoom.Minimum, Math.Min(_zoom.Maximum, Config.ScalePercent));
+            _zoom.BackColor = Color.FromArgb(13, 20, 34);
+            _zoom.ForeColor = Color.FromArgb(207, 224, 255);
+            _zoom.ValueChanged += delegate { UpdateZoomLabel(); };
+            Controls.Add(_zoom);
+            _zoomVal = new Label();
+            _zoomVal.AutoSize = true;
+            _zoomVal.Location = new Point(xCtl + 196, 246);
+            _zoomVal.ForeColor = Color.FromArgb(207, 224, 255);
+            _zoomVal.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+            Controls.Add(_zoomVal);
+            UpdateZoomLabel();
+
+            Label lTransp = new Label();
+            lTransp.Text = "Transparência";
+            lTransp.Location = new Point(x0, 304);
+            lTransp.AutoSize = true;
+            Controls.Add(lTransp);
+            _transp = new TrackBar();
+            _transp.Minimum = 0;
+            _transp.Maximum = 100;
+            _transp.TickFrequency = 10;
+            _transp.SmallChange = 5;
+            _transp.LargeChange = 10;
+            _transp.MinimumSize = new Size(0, 0);
+            _transp.AutoSize = false;
+            _transp.Size = new Size(196, 34);
+            _transp.Location = new Point(xCtl - 6, 292);
+            _transp.Value = Math.Max(0, Math.Min(100, Config.TransparencyPercent));
+            _transp.BackColor = Color.FromArgb(13, 20, 34);
+            _transp.ForeColor = Color.FromArgb(207, 224, 255);
+            _transp.ValueChanged += delegate { UpdateTranspLabel(); };
+            Controls.Add(_transp);
+            _transpVal = new Label();
+            _transpVal.AutoSize = true;
+            _transpVal.Location = new Point(xCtl + 196, 304);
+            _transpVal.ForeColor = Color.FromArgb(207, 224, 255);
+            _transpVal.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+            Controls.Add(_transpVal);
+            UpdateTranspLabel();
+
+            Label lHint = new Label();
+            lHint.Text = "Zoom 15%–100% (padrão 70%).";
+            lHint.Location = new Point(x0, 340);
+            lHint.AutoSize = true;
+            lHint.ForeColor = Color.FromArgb(127, 147, 181);
+            Controls.Add(lHint);
+            Label lHint2 = new Label();
+            lHint2.Text = "Transparência: 0% opaco — 100% quase invisível.";
+            lHint2.Location = new Point(x0, 360);
+            lHint2.AutoSize = true;
+            lHint2.ForeColor = Color.FromArgb(127, 147, 181);
+            Controls.Add(lHint2);
+            Label lHint3 = new Label();
+            lHint3.Text = "Cores: Data (dia), Dia (semana ativo) e Mês (mês/ano).";
+            lHint3.Location = new Point(x0, 380);
+            lHint3.AutoSize = true;
+            lHint3.ForeColor = Color.FromArgb(127, 147, 181);
+            Controls.Add(lHint3);
+
+            Button ok = new Button();
+            ok.Text = "OK";
+            ok.Width = 88;
+            ok.Height = 30;
+            ok.Location = new Point(ClientSize.Width - 20 - 88 - 8 - 88, 418);
+            ok.BackColor = Color.FromArgb(59, 130, 246);
+            ok.ForeColor = Color.White;
+            ok.FlatStyle = FlatStyle.Flat;
+            ok.FlatAppearance.BorderSize = 0;
+            ok.Click += OnOkClick;
+            Button cancel = new Button();
+            cancel.Text = "Cancelar";
+            cancel.Width = 88;
+            cancel.Height = 30;
+            cancel.Location = new Point(ClientSize.Width - 20 - 88, 418);
+            cancel.BackColor = Color.FromArgb(51, 65, 85);
+            cancel.ForeColor = Color.White;
+            cancel.FlatStyle = FlatStyle.Flat;
+            cancel.FlatAppearance.BorderSize = 0;
+            cancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
+            Controls.Add(ok);
+            Controls.Add(cancel);
+
+            UpdateColorButtons();
+            UpdateFontPreview();
+            FormClosed += delegate
+            {
+                if (_previewFont != null)
+                {
+                    try { _previewFont.Dispose(); } catch (Exception) { }
+                    _previewFont = null;
+                }
+            };
+        }
+
+        private void UpdateFontPreview()
+        {
+            if (_preview == null) return;
+            string name = (_font != null && _font.SelectedItem != null) ? _font.SelectedItem.ToString() : "Segoe UI";
+            Font nf = null;
+            try { nf = new Font(name, 20f, FontStyle.Regular, GraphicsUnit.Pixel); }
+            catch (Exception) { nf = new Font("Segoe UI", 20f, FontStyle.Regular, GraphicsUnit.Pixel); }
+            Font old = _previewFont;
+            _previewFont = nf;
+            _preview.Font = nf;
+            if (old != null)
+            {
+                try { old.Dispose(); } catch (Exception) { }
+            }
+        }
+
+        private Button MakeColorButton(string label, int x, int y, int w, Color color)
+        {
+            Button b = new Button();
+            b.Text = label;
+            b.Width = w;
+            b.Height = 28;
+            b.Location = new Point(x, y);
+            b.FlatStyle = FlatStyle.Flat;
+            b.FlatAppearance.BorderColor = Color.FromArgb(70, 90, 130);
+            b.Click += delegate
+            {
+                Color picked = PickColor(b.BackColor);
+                if (b == _colDia) _cDia = picked;
+                else if (b == _colSem) _cSem = picked;
+                else _cMes = picked;
+                UpdateColorButtons();
+            };
+            Controls.Add(b);
+            return b;
+        }
+
+        private Color PickColor(Color current)
+        {
+            using (ColorDialog d = new ColorDialog())
+            {
+                d.Color = current;
+                d.FullOpen = true;
+                if (d.ShowDialog(this) == DialogResult.OK) return d.Color;
+            }
+            return current;
+        }
+
+        private void UpdateColorButtons()
+        {
+            ApplyColor(_colDia, _cDia);
+            ApplyColor(_colSem, _cSem);
+            ApplyColor(_colMes, _cMes);
+        }
+
+        private static void ApplyColor(Button b, Color c)
+        {
+            if (b == null) return;
+            b.BackColor = c;
+            int lum = (c.R * 299 + c.G * 587 + c.B * 114) / 1000;
+            b.ForeColor = lum > 140 ? Color.Black : Color.White;
+        }
+
+        private CheckBox MakeCheck(string text, int x, int y, bool value, int width)
+        {
+            CheckBox c = new CheckBox();
+            c.Text = text;
+            c.Location = new Point(x, y);
+            c.Width = width;
+            c.Checked = value;
+            c.AutoSize = false;
+            c.ForeColor = Color.FromArgb(207, 224, 255);
+            c.BackColor = Color.Transparent;
+            Controls.Add(c);
+            return c;
+        }
+
+        private void UpdateZoomLabel()
+        {
+            if (_zoomVal != null && _zoom != null) _zoomVal.Text = _zoom.Value + "%";
+        }
+
+        private void UpdateTranspLabel()
+        {
+            if (_transpVal != null && _transp != null) _transpVal.Text = _transp.Value + "%";
+        }
+
+        private void OnOkClick(object sender, EventArgs e)
+        {
+            Config.Font = _font.SelectedItem != null ? _font.SelectedItem.ToString() : "Segoe UI";
+            Config.ShowMonth = _chkMonth.Checked;
+            Config.ShowYear = _chkYear.Checked;
+            Config.ScalePercent = Math.Max(CalendarConfig.MinScalePercent, Math.Min(CalendarConfig.MaxScalePercent, _zoom.Value));
+            Config.TransparencyPercent = Math.Max(0, Math.Min(100, _transp.Value));
+            Config.ColorDay = Util.ToHexColor(_cDia);
+            Config.ColorWeekday = Util.ToHexColor(_cSem);
+            Config.ColorMonth = Util.ToHexColor(_cMes);
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+    }
+
     /* Opções nativas do BigClock: fonte (20 padrões do Windows), cores, mostrar/ocultar
        e fundo transparente (alfa). */
     internal sealed class ClockSettingsForm : Form
@@ -1321,6 +2274,8 @@ namespace Sidebar2026
         private CheckBox _chkSec, _chkDate, _chkYear, _chkTransp;
         private TrackBar _scale;
         private Label _scaleVal;
+        private TrackBar _transp;
+        private Label _transpVal;
         private Label _preview;
         private Font _previewFont;
         private Color _cH, _cM, _cS;
@@ -1338,6 +2293,7 @@ namespace Sidebar2026
             Config.ColorSec = current.ColorSec;
             Config.ColorDate = current.ColorDate;
             Config.ScalePercent = current.ClampedScalePercent;
+            Config.TransparencyPercent = current.TransparencyPercent;
             _cH = Util.ParseHexColor(Config.ColorHour, Color.FromArgb(244, 248, 255));
             _cM = Util.ParseHexColor(Config.ColorMin, Color.FromArgb(244, 248, 255));
             _cS = Util.ParseHexColor(Config.ColorSec, Color.FromArgb(159, 192, 255));
@@ -1349,7 +2305,7 @@ namespace Sidebar2026
             MinimizeBox = false;
             ShowInTaskbar = false;
             TopMost = true;
-            ClientSize = new Size(384, 410);
+            ClientSize = new Size(384, 506);
             BackColor = Color.FromArgb(13, 20, 34);
             ForeColor = Color.FromArgb(232, 238, 252);
             Font = new Font("Segoe UI", 9f);
@@ -1447,25 +2403,59 @@ namespace Sidebar2026
             Controls.Add(_scaleVal);
             UpdateScaleLabel();
 
-            _chkTransp = MakeCheck("Fundo transparente (alfa) — textos sobre o desktop", x0, 292, Config.Transparent, 360);
+            Label lTransp = new Label();
+            lTransp.Text = "Transparência";
+            lTransp.Location = new Point(x0, 310);
+            lTransp.AutoSize = true;
+            Controls.Add(lTransp);
+            _transp = new TrackBar();
+            _transp.Minimum = 0;
+            _transp.Maximum = 100;
+            _transp.TickFrequency = 10;
+            _transp.SmallChange = 5;
+            _transp.LargeChange = 10;
+            _transp.MinimumSize = new Size(0, 0);
+            _transp.AutoSize = false;
+            _transp.Size = new Size(196, 34);
+            _transp.Location = new Point(xCtl - 6, 298);
+            _transp.Value = Math.Max(0, Math.Min(100, Config.TransparencyPercent));
+            _transp.BackColor = Color.FromArgb(13, 20, 34);
+            _transp.ForeColor = Color.FromArgb(207, 224, 255);
+            _transp.ValueChanged += delegate { UpdateTranspLabel(); };
+            Controls.Add(_transp);
+            _transpVal = new Label();
+            _transpVal.AutoSize = true;
+            _transpVal.Location = new Point(xCtl + 196, 310);
+            _transpVal.ForeColor = Color.FromArgb(207, 224, 255);
+            _transpVal.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+            Controls.Add(_transpVal);
+            UpdateTranspLabel();
+
+            _chkTransp = MakeCheck("Fundo transparente (alfa) — textos sobre o desktop", x0, 344, Config.Transparent, 360);
             Label lHint = new Label();
             lHint.Text = "Desmarque para fundo escuro sólido (sem borda e sem ícones).";
-            lHint.Location = new Point(x0, 320);
+            lHint.Location = new Point(x0, 372);
             lHint.AutoSize = true;
             lHint.ForeColor = Color.FromArgb(127, 147, 181);
             Controls.Add(lHint);
             Label lHint2 = new Label();
-            lHint2.Text = "Tamanho: 15%–100% (100% = ref. 900 px; margem da janela 1 px).";
-            lHint2.Location = new Point(x0, 340);
+            lHint2.Text = "Transparência: 0% opaco — 100% quase invisível (todo o relógio).";
+            lHint2.Location = new Point(x0, 392);
             lHint2.AutoSize = true;
             lHint2.ForeColor = Color.FromArgb(127, 147, 181);
             Controls.Add(lHint2);
+            Label lHint3 = new Label();
+            lHint3.Text = "Tamanho: 15%–100% (100% = ref. 900 px; margem da janela 1 px).";
+            lHint3.Location = new Point(x0, 412);
+            lHint3.AutoSize = true;
+            lHint3.ForeColor = Color.FromArgb(127, 147, 181);
+            Controls.Add(lHint3);
 
             Button ok = new Button();
             ok.Text = "OK";
             ok.Width = 88;
             ok.Height = 30;
-            ok.Location = new Point(ClientSize.Width - 20 - 88 - 8 - 88, 372);
+            ok.Location = new Point(ClientSize.Width - 20 - 88 - 8 - 88, 452);
             ok.BackColor = Color.FromArgb(59, 130, 246);
             ok.ForeColor = Color.White;
             ok.FlatStyle = FlatStyle.Flat;
@@ -1475,7 +2465,7 @@ namespace Sidebar2026
             cancel.Text = "Cancelar";
             cancel.Width = 88;
             cancel.Height = 30;
-            cancel.Location = new Point(ClientSize.Width - 20 - 88, 372);
+            cancel.Location = new Point(ClientSize.Width - 20 - 88, 452);
             cancel.BackColor = Color.FromArgb(51, 65, 85);
             cancel.ForeColor = Color.White;
             cancel.FlatStyle = FlatStyle.Flat;
@@ -1551,6 +2541,11 @@ namespace Sidebar2026
             if (_scaleVal != null && _scale != null) _scaleVal.Text = _scale.Value + "%";
         }
 
+        private void UpdateTranspLabel()
+        {
+            if (_transpVal != null && _transp != null) _transpVal.Text = _transp.Value + "%";
+        }
+
         private void UpdateColorButtons()
         {
             ApplyColor(_colH, _cH);
@@ -1588,6 +2583,7 @@ namespace Sidebar2026
             Config.ShowYear = _chkYear.Checked;
             Config.Transparent = _chkTransp.Checked;
             Config.ScalePercent = Math.Max(ClockConfig.MinScalePercent, Math.Min(ClockConfig.MaxScalePercent, _scale.Value));
+            Config.TransparencyPercent = Math.Max(0, Math.Min(100, _transp.Value));
             Config.ColorHour = Util.ToHexColor(_cH);
             Config.ColorMin = Util.ToHexColor(_cM);
             Config.ColorSec = Util.ToHexColor(_cS);
@@ -1993,7 +2989,7 @@ namespace Sidebar2026
         private CoreWebView2Environment _env;
         private bool _initialized = false;
         private bool _quitting = false;
-        private bool _topMost = true;
+        private bool _topMost = false;
         private bool _showTray = true;
         private readonly List<string> _hidden = new List<string>();
         private readonly Dictionary<string, Point> _positions = new Dictionary<string, Point>();
@@ -2001,6 +2997,8 @@ namespace Sidebar2026
         private readonly List<GadgetInfo> _infos = new List<GadgetInfo>();
         private readonly Dictionary<string, GadgetWindowBase> _forms = new Dictionary<string, GadgetWindowBase>();
         private ClockConfig _clock = new ClockConfig();
+        private CalendarConfig _calendar = new CalendarConfig();
+        private bool _hadHiddenConfig = false;
         private readonly Control _sync = new Control();
         private EventWaitHandle _showEvent;
         private Thread _showThread;
@@ -2047,9 +3045,10 @@ namespace Sidebar2026
         /* ---------- configuração ---------- */
         private void LoadConfig()
         {
-            _topMost = true;
+            _topMost = false; /* "Sempre no topo" não é padrão */
             _showTray = true;
             _hidden.Clear();
+            _hadHiddenConfig = false;
             _positions.Clear();
             try
             {
@@ -2058,11 +3057,12 @@ namespace Sidebar2026
                     Dictionary<string, object> d = _json.DeserializeObject(File.ReadAllText(_configPath, Encoding.UTF8)) as Dictionary<string, object>;
                     if (d != null)
                     {
-                        _topMost = Util.GetBool(d, "topMost", true);
+                        _topMost = Util.GetBool(d, "topMost", false);
                         _showTray = Util.GetBool(d, "tray", true);
                         object hv;
                         if (d.TryGetValue("hidden", out hv) && hv != null)
                         {
+                            _hadHiddenConfig = true;
                             object[] arr = hv as object[];
                             if (arr != null) { foreach (object o in arr) { if (o != null) _hidden.Add(Convert.ToString(o)); } }
                         }
@@ -2103,7 +3103,26 @@ namespace Sidebar2026
                                     c.ScalePercent = Math.Max(ClockConfig.MinScalePercent, Math.Min(ClockConfig.MaxScalePercent, Util.GetInt(cm, "scalePercent", ClockConfig.DefaultScalePercent)));
                                 else
                                     c.ScalePercent = ClockConfig.DefaultScalePercent;
+                                c.TransparencyPercent = Math.Max(0, Math.Min(100, Util.GetInt(cm, "transparency", 0)));
                                 _clock = c;
+                            }
+                        }
+                        object calv;
+                        if (d.TryGetValue("calendar", out calv) && calv != null)
+                        {
+                            Dictionary<string, object> cm2 = calv as Dictionary<string, object>;
+                            if (cm2 != null)
+                            {
+                                CalendarConfig c2 = new CalendarConfig();
+                                c2.Font = Util.GetStr(cm2, "font", c2.Font);
+                                c2.ScalePercent = Math.Max(CalendarConfig.MinScalePercent, Math.Min(CalendarConfig.MaxScalePercent, Util.GetInt(cm2, "scalePercent", CalendarConfig.DefaultScalePercent)));
+                                c2.ShowMonth = Util.GetBool(cm2, "showMonth", true);
+                                c2.ShowYear = Util.GetBool(cm2, "showYear", true);
+                                c2.ColorDay = Util.GetStr(cm2, "colorDay", c2.ColorDay);
+                                c2.ColorWeekday = Util.GetStr(cm2, "colorWeekday", c2.ColorWeekday);
+                                c2.ColorMonth = Util.GetStr(cm2, "colorMonth", c2.ColorMonth);
+                                c2.TransparencyPercent = Math.Max(0, Math.Min(100, Util.GetInt(cm2, "transparency", 0)));
+                                _calendar = c2;
                             }
                         }
                     }
@@ -2122,6 +3141,20 @@ namespace Sidebar2026
             if (_forms.TryGetValue(id, out w))
             {
                 ClockForm cf = w as ClockForm;
+                if (cf != null) cf.ApplyConfig();
+            }
+        }
+
+        public CalendarConfig GetCalendarConfig() { return _calendar; }
+
+        public void ApplyCalendarConfig(string id, CalendarConfig cfg)
+        {
+            _calendar = cfg;
+            SaveConfig();
+            GadgetWindowBase w;
+            if (_forms.TryGetValue(id, out w))
+            {
+                CalendarForm cf = w as CalendarForm;
                 if (cf != null) cf.ApplyConfig();
             }
         }
@@ -2154,8 +3187,19 @@ namespace Sidebar2026
                 ck["colorSec"] = _clock.ColorSec;
                 ck["colorDate"] = _clock.ColorDate;
                 ck["scalePercent"] = _clock.ClampedScalePercent;
+                ck["transparency"] = Math.Max(0, Math.Min(100, _clock.TransparencyPercent));
                 ck["sizeVersion"] = 2;
                 d["clock"] = ck;
+                Dictionary<string, object> cal = new Dictionary<string, object>();
+                cal["font"] = _calendar.Font;
+                cal["scalePercent"] = _calendar.ClampedScalePercent;
+                cal["showMonth"] = _calendar.ShowMonth;
+                cal["showYear"] = _calendar.ShowYear;
+                cal["colorDay"] = _calendar.ColorDay;
+                cal["colorWeekday"] = _calendar.ColorWeekday;
+                cal["colorMonth"] = _calendar.ColorMonth;
+                cal["transparency"] = Math.Max(0, Math.Min(100, _calendar.TransparencyPercent));
+                d["calendar"] = cal;
                 File.WriteAllText(_configPath, _json.Serialize(d), new UTF8Encoding(false));
             }
             catch (Exception) { }
@@ -2193,7 +3237,7 @@ namespace Sidebar2026
                     g.Height = Util.GetInt(m, "height", 220);
                     g.Native = Util.GetStr(m, "native", "");
                     string settingsFile = Util.GetStr(m, "settings", "settings.html");
-                    g.HasSettings = File.Exists(Path.Combine(dir, settingsFile));
+                    g.HasSettings = (g.Native == "clock" || g.Native == "calendar") || File.Exists(Path.Combine(dir, settingsFile));
                     Dictionary<string, object> j = new Dictionary<string, object>();
                     j["id"] = g.Id;
                     j["name"] = g.Name;
@@ -2254,17 +3298,43 @@ namespace Sidebar2026
                 DiscoverGadgets();
                 _initialized = true;
 
+                /* na primeira execução (sem host.json), o único gadget ativo padrão é o BigClock */
+                if (!_hadHiddenConfig)
+                {
+                    _hidden.Clear();
+                    foreach (GadgetInfo gd in _infos)
+                    {
+                        if (!string.Equals(gd.Id, "bigclock", StringComparison.OrdinalIgnoreCase))
+                            _hidden.Add(gd.Id);
+                    }
+                    SaveConfig();
+                }
+
                 int nextY = 8;
                 int colRight = Screen.PrimaryScreen.WorkingArea.Right;
                 int colWidth = 0;
                 Rectangle wa = Screen.PrimaryScreen.WorkingArea;
                 foreach (GadgetInfo g in _infos)
                 {
-                    bool native = (g.Native == "clock");
                     /* WebView2: janela = cartão + 8px esq + 1px vão + 28px barra à direita + 8px dir = cartão + 45
-                       Nativo (BigClock): janela = só o relógio; reserva 1px + 28px da barra à direita */
-                    int w = native ? (_clock.WindowWidth + 29) : (g.Width + 45);
-                    int h = native ? _clock.WindowHeight : g.Height + 16;
+                       Nativos (BigClock / Novo Calendário): janela = só o conteúdo; reserva 1px + 28px da barra à direita */
+                    int w, h;
+                    if (g.Native == "clock")
+                    {
+                        w = _clock.WindowWidth + 29;
+                        h = _clock.WindowHeight;
+                    }
+                    else if (g.Native == "calendar")
+                    {
+                        Size csz = CalendarForm.MeasureWindow(_calendar);
+                        w = csz.Width + 29;
+                        h = csz.Height;
+                    }
+                    else
+                    {
+                        w = g.Width + 45;
+                        h = g.Height + 16;
+                    }
                     if (nextY > 8 && nextY + h > wa.Bottom - 4)
                     {
                         colRight -= colWidth + 10;
@@ -2304,6 +3374,7 @@ namespace Sidebar2026
                 if (_defaultPositions.ContainsKey(g.Id)) pos = _defaultPositions[g.Id];
             }
             if (g.Native == "clock") f = new ClockForm(this, g, pos, _topMost);
+            else if (g.Native == "calendar") f = new CalendarForm(this, g, pos, _topMost);
             else f = new GadgetForm(this, _env, g, _shimJs, pos, _topMost);
             _forms[g.Id] = f;
             return f;
@@ -2312,7 +3383,8 @@ namespace Sidebar2026
         private void ShowGadgetInternal(GadgetInfo g)
         {
             if (g == null) return;
-            if (_env == null && g.Native != "clock") return;
+            bool native = (g.Native == "clock" || g.Native == "calendar");
+            if (_env == null && !native) return;
             GadgetWindowBase f = EnsureForm(g);
             if (!f.Visible) f.Show();
         }
@@ -2371,7 +3443,7 @@ namespace Sidebar2026
             _hidden.Remove(id);
             SaveConfig();
             GadgetInfo g = FindInfo(id);
-            if (g != null && (_env != null || g.Native == "clock"))
+            if (g != null && (_env != null || g.Native == "clock" || g.Native == "calendar"))
             {
                 GadgetWindowBase f = EnsureForm(g);
                 if (!f.Visible) f.Show();
@@ -2504,6 +3576,23 @@ namespace Sidebar2026
         {
             Log("OpenSettings gadget=" + gadgetId + " url=" + url + " env=" + (_env != null));
             GadgetInfo gi = FindInfo(gadgetId);
+            if (gi != null && gi.Native == "calendar")
+            {
+                try
+                {
+                    using (CalendarSettingsForm form = new CalendarSettingsForm(_calendar))
+                    {
+                        form.TopMost = _topMost;
+                        if (form.ShowDialog() == DialogResult.OK)
+                        {
+                            ApplyCalendarConfig(gadgetId, form.Config);
+                            Log("calendar settings applied zoom=" + form.Config.ClampedScalePercent);
+                        }
+                    }
+                }
+                catch (Exception ex) { Log("CalendarSettings EX: " + ex.Message); }
+                return;
+            }
             if (gi != null && gi.Native == "clock")
             {
                 try

@@ -6,7 +6,7 @@ por **WebView2 (Chromium atual)**, mantendo uma camada de compatibilidade com a 
 modules, CSS grid/flex, `backdrop-filter`, animações etc.)** e os gadgets antigos
 `.gadget` continuam funcionando na maior parte dos casos.
 
-![Sidebar 2026 em execução — AcumWeather, BigClock, Clima TV e Relógio & Data sobre o desktop](docs/img/sidebar2026-desktop.png)
+![Sidebar 2026 em execução — AcumWeather, BigClock, Clima TV, Novo Calendário e Relógio & Data sobre o desktop](docs/img/sidebar2026-desktop.png)
 
 ```
 sidebar2026/
@@ -21,6 +21,7 @@ sidebar2026/
 │  ├─ acumweather/       AcumWeather (Mínimo 130×137 / Estendido 228×172) — Open-Meteo
 │  ├─ bigclock/          BigClock nativo (alfa real; 20 fontes, cores, mostrar/ocultar)
 │  ├─ climatv/           Clima TV 2026 (Open-Meteo, 27 capitais, °C/°F, 4 dias) — 300×232
+│  ├─ novo_calendario/   Novo Calendário nativo (data do BigClock sem hora + lista de dias)
 │  └─ relogio/           Relógio & Data (Intl) — 300×112
 ├─ lib/                  DLLs do SDK WebView2 (.NET) + WebView2Loader.dll (x64)
 ├─ GADGETS.md            guia completo para criar gadgets (API, mensagens, exemplos)
@@ -85,8 +86,11 @@ Gera `dist\sidebar2026.exe` e copia as DLLs do WebView2, `ui/` e `gadgets/`.
   **Ativar/Desativar**, **⚙ Opções** (quando há `settings.html`) e **↻ Recarregar**;
   a janela tem ainda **Mostrar Sidebar 2026**, “Sempre no topo”, abrir pasta de gadgets
   e fechar. As mudanças aparecem na hora no gerenciador e nas janelas.
-- As janelas ficam **sempre no topo** por padrão (alternável em Bandeja → Sempre no topo
-  ou no gerenciador).
+- **Sempre no topo começa desativado** (padrão `topMost: false`); ative em
+  Bandeja → Sempre no topo, no menu de botão direito ou no gerenciador.
+- **Na primeira execução** (sem `host.json`), o **único gadget ativo é o BigClock**;
+  AcumWeather, Clima TV, Novo Calendário e Relógio & Data começam desativados e podem
+  ser ativados em Bandeja → Gadgets (ou no gerenciador).
 - **Bandeja:** ícone com menu Mostrar/ocultar Sidebar (mostra/oculta todas as janelas
   ativas), **Gadgets** (submenu com checkboxes para ativar/desativar cada gadget
   instalado), Sempre no topo, **Mostrar ícone na bandeja** (desmarque para ocultar o
@@ -113,9 +117,9 @@ Em https://github.com/vaminc/sidebar2026/releases :
   WebView2, da pasta `ui/` e de `gadgets/` ao lado; veja `dist/`).
 - **sidebar2026-portable.zip** — pacote portátil completo (`dist/`: exe + DLLs do
   WebView2 + `ui/` + `gadgets/`), pronto para extrair e executar.
-- **acumweather.zip**, **bigclock.zip**, **climatv.zip**, **relogio.zip** — cada gadget
-  separadamente (extraia e copie a pasta para `gadgets/` do Sidebar 2026; recarregue com
-  `↻` ou reinicie o app).
+- **acumweather.zip**, **bigclock.zip**, **climatv.zip**, **novo_calendario.zip**,
+  **relogio.zip** — cada gadget separadamente (extraia e copie a pasta para `gadgets/`
+  do Sidebar 2026; recarregue com `↻` ou reinicie o app).
 
 ## Instalar / reinstalar
 
@@ -355,7 +359,9 @@ Cada gadget é uma pasta em `gadgets/` com um `gadget.json`:
   relógio ao clicar em **OK** (Cancelar mantém a fonte atual). Também há: cores,
   mostrar/ocultar **Segundos**, **Data**,
   **Ano**, **Tamanho** (slider de **15% a 100%** da referência 100% = **900 px** de
-  largura-base para ajuste da fonte; o **padrão inicial é 70%**) e **Fundo transparente
+  largura-base para ajuste da fonte; o **padrão inicial é 70%**), **Transparência**
+  (slider de **0% a 100%** que aplica alfa global na janela em camadas — 0% opaco,
+  100% quase invisível — salvo em `clock.transparency`) e **Fundo transparente
   (alfa)**. A janela em camadas é **justa ao conteúdo desenhado**: margem de apenas
   **1 px** em volta da tinta + sombras (o mesmo vale para a barra de menu, a 1 px à
   direita). O tamanho varia com a fonte e opções — Segoe UI: 70% com data e ano =
@@ -371,6 +377,40 @@ Cada gadget é uma pasta em `gadgets/` com um `gadget.json`:
   ⠿ da barra) e tem o mesmo menu de botão direito dos demais gadgets.
 - Se as janelas não couberem empilhadas na vertical, o host distribui os gadgets
   padrão em colunas à esquerda.
+
+### Novo Calendário (`gadgets/novo_calendario`) — nativo, alfa real
+
+![Novo Calendário](docs/img/gadget-novo_calendario.png)
+
+- Usa o **bloco de data do BigClock, sem a hora**: dia grande (`14`), dia da semana
+  (`Segunda`), mês 40,5% menor (`Dezembro`) e ano girado 90° (`2026`), em fonte regular
+  Segoe UI, escala 70%, mesmas cores e transparência real por pixel (janela em camadas).
+- **Lista dos dias da semana** (`Segunda`, `Terça`, `Quarta`, `Quinta`, `Sexta`, `Sábado`,
+  `Domingo`) na coluna central: o **dia atual (ativo)** fica em tamanho cheio e em
+  destaque (branco); os **dias inativos ficam com 50% da largura** (fonte 50% menor),
+  em azul-claro.
+- O número do dia (`14`) à esquerda tem **70% da altura** da coluna e fica alinhado a
+  **10% do topo**; o mês (`Dezembro`) fica **logo abaixo da data atual**, com a
+  **largura dos 2 caracteres** do dia (`14`); o ano girado 90° (`2026`) à direita tem
+  **50% da altura** e fica alinhado ao topo com **6 px**.
+- **Cores:** dia da semana ativo em branco e **negrito**; dias inativos em **cinza
+  escuro** (`#606672`); mês e ano em **cinza mais claro** (`#989EAA`); número do dia no
+  azul da data do BigClock.
+- Barra de menu à direita (mover, **opções**, recarregar, fechar). Em **Opções**
+  (diálogo nativo):
+  - **Fonte:** as 20 fontes padrão do Windows, com pré-visualização (aplicada só no OK);
+  - **Cores** independentes para **Data** (número do dia), **Dia** (dia da semana ativo)
+    e **Mês** (mês e ano) via seletor de cores do Windows — os dias inativos continuam
+    em cinza `#606672`;
+  - **Mostrar:** ocultar/exibir **Mês** e **Ano** (a janela se ajusta: sem ano a coluna
+    rotacionada some; sem mês o texto abaixo da data some);
+  - **Zoom de 15% a 100%** (padrão 70%);
+  - **Transparência de 0% a 100%** (alfa global na janela em camadas: 0% opaco,
+    100% quase invisível).
+  Tudo fica salvo em `host.json` → `calendar` (`font`, `scalePercent`, `showMonth`,
+  `showYear`, `colorDay`, `colorWeekday`, `colorMonth`, `transparency`); a janela se
+  redimensiona na hora e é reposicionada se ficar fora da tela.
+- Janela justa ao conteúdo (margem de 1 px): ~277×124 em Segoe UI 70% (dia ativo Segunda).
 
 ### Relógio & Data (`gadgets/relogio`) — 300×112
 

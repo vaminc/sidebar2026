@@ -68,7 +68,7 @@ o namespace de armazenamento do shim: `sb2026:<id>:`).
 | `settings` | não | Página de opções (se o arquivo existir, a engrenagem ⚙ aparece). |
 | `width`, `height` | sim | Tamanho do iframe/cartão em pixels (o gadget deve usar o mesmo tamanho no CSS). |
 | `views` | não | Modos alternáveis pelo botão `—/□` da barra (veja seção 8). |
-| `native` | não | `"clock"` = BigClock nativo em janela em camadas (caso especial do host). |
+| `native` | não | `"clock"` = BigClock nativo em janela em camadas; `"calendar"` = Novo Calendário nativo (casos especiais desenhados pelo host, com alfa por pixel). |
 
 ### `views` (Mínimo / Estendido)
 
